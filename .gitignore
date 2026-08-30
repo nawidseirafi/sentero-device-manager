@@ -1,0 +1,8 @@
+backend/data/
+backend/backups/
+data/
+backups/
+frontend/dist/
+frontend/node_modules/
+**/__pycache__/
+*.pyc
