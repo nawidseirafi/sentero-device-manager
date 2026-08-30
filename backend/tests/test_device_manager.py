@@ -1,11 +1,15 @@
 from __future__ import annotations
 
 import unittest
+import re
+
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.database import Base
 from app.domain import normalize_serial, serial_to_setup_ssid, validate_device_uuid
+from app.label import PDF_HEIGHT_PT, PDF_WIDTH_PT, generate_device_label_pdf, generate_device_label_svg
+from app.main import device_label_pdf, device_label_svg
 from app.qr import setup_wifi_qr_svg, wifi_payload
 from app import models  # noqa: F401
 from app import service
@@ -150,6 +154,59 @@ class DeviceManagerTests(unittest.TestCase):
         self.assertIn("<svg", svg)
         self.assertIn("Sentero Setup WLAN QR-Code", svg)
         self.assertIn("<path", svg)
+
+    def test_device_label_svg(self) -> None:
+        with self.Session() as db:
+            device = service.create_device(db, serial_number="STB-00000001", status="inventory", notes=None)
+            svg = generate_device_label_svg(device)
+            self.assertIn('width="50mm"', svg)
+            self.assertIn('height="30mm"', svg)
+            self.assertIn('viewBox="0 0 500 300"', svg)
+            self.assertIn("STB-00000001", svg)
+            self.assertIn("Sentero-Setup-0001", svg)
+            self.assertIn("WIFI:T:nopass;S:Sentero-Setup-0001;;", svg)
+            self.assertNotIn("Scannen zum", svg)
+            self.assertNotIn("Einrichten", svg)
+            self.assertNotIn("e7d8d57c", svg)
+
+    def test_device_label_setup_ssid_for_larger_serial(self) -> None:
+        with self.Session() as db:
+            device = service.create_device(db, serial_number="STB-00001234", status="inventory", notes=None)
+            svg = generate_device_label_svg(device)
+            self.assertIn("Sentero-Setup-1234", svg)
+            self.assertIn("WIFI:T:nopass;S:Sentero-Setup-1234;;", svg)
+
+    def test_device_label_pdf(self) -> None:
+        with self.Session() as db:
+            device = service.create_device(db, serial_number="STB-00000001", status="inventory", notes=None)
+            pdf = generate_device_label_pdf(device)
+            self.assertTrue(pdf.startswith(b"%PDF-1.4"))
+            self.assertIn(b"/Type /Page", pdf)
+            self.assertIn(b"STB-00000001", pdf)
+            self.assertIn(b"Sentero-Setup-0001", pdf)
+            match = re.search(rb"/MediaBox \[0 0 ([0-9.]+) ([0-9.]+)\]", pdf)
+            self.assertIsNotNone(match)
+            assert match is not None
+            self.assertAlmostEqual(float(match.group(1)), PDF_WIDTH_PT, places=3)
+            self.assertAlmostEqual(float(match.group(2)), PDF_HEIGHT_PT, places=3)
+
+    def test_label_download_endpoints(self) -> None:
+        with self.Session() as db:
+            service.create_device(db, serial_number="STB-00000001", status="inventory", notes=None)
+            svg_response = device_label_svg(1, db)
+            self.assertIn("image/svg+xml", svg_response.media_type)
+            self.assertEqual(svg_response.headers["content-disposition"], 'attachment; filename="sentero-STB-00000001-label.svg"')
+            self.assertIn("STB-00000001", svg_response.body.decode("utf-8"))
+
+            pdf_response = device_label_pdf(1, db)
+            self.assertEqual(pdf_response.media_type, "application/pdf")
+            self.assertEqual(pdf_response.headers["content-disposition"], 'attachment; filename="sentero-STB-00000001-label.pdf"')
+            self.assertTrue(pdf_response.body.startswith(b"%PDF-1.4"))
+
+            with self.assertRaises(Exception) as raised:
+                device_label_svg(999, db)
+            self.assertEqual(getattr(raised.exception, "status_code", None), 404)
+            self.assertEqual(getattr(raised.exception, "detail", None), "Gerät nicht gefunden.")
 
 
 if __name__ == "__main__":

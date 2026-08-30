@@ -22,6 +22,7 @@ from .schemas import (
 )
 from . import service
 from .domain import serial_to_setup_ssid
+from .label import generate_device_label_pdf, generate_device_label_svg
 from .qr import setup_wifi_qr_svg
 
 
@@ -116,6 +117,36 @@ def device_setup_qr(device_id: int, db: Session = Depends(get_db)) -> Response:
         device = service.get_device(db, device_id)
         svg = setup_wifi_qr_svg(serial_to_setup_ssid(device.serial_number))
         return Response(content=svg, media_type="image/svg+xml; charset=utf-8", headers={"Cache-Control": "no-store"})
+    except Exception as exc:
+        raise fail(exc) from exc
+
+
+@app.get("/api/devices/{device_id}/label.svg")
+def device_label_svg(device_id: int, db: Session = Depends(get_db)) -> Response:
+    try:
+        device = service.get_device(db, device_id)
+        svg = generate_device_label_svg(device)
+        filename = f"sentero-{device.serial_number}-label.svg"
+        return Response(
+            content=svg,
+            media_type="image/svg+xml; charset=utf-8",
+            headers={"Cache-Control": "no-store", "Content-Disposition": f'attachment; filename="{filename}"'},
+        )
+    except Exception as exc:
+        raise fail(exc) from exc
+
+
+@app.get("/api/devices/{device_id}/label.pdf")
+def device_label_pdf(device_id: int, db: Session = Depends(get_db)) -> Response:
+    try:
+        device = service.get_device(db, device_id)
+        pdf = generate_device_label_pdf(device)
+        filename = f"sentero-{device.serial_number}-label.pdf"
+        return Response(
+            content=pdf,
+            media_type="application/pdf",
+            headers={"Cache-Control": "no-store", "Content-Disposition": f'attachment; filename="{filename}"'},
+        )
     except Exception as exc:
         raise fail(exc) from exc
 

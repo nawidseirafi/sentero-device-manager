@@ -326,12 +326,16 @@ function DeviceDetail({ device, customers, onClose, onCopy, onRefresh, onDeleted
           {deviceId && <button onClick={() => onCopy(deviceId)}>Geräte-ID kopieren</button>}
         </div>
         <Field label="Setup-WLAN" value={device.setup_ssid} onCopy={onCopy} />
-        <div className="qr-block">
-          <img src={`/api/devices/${device.id}/setup-qr.svg`} alt={`Setup-WLAN QR-Code für ${device.setup_ssid}`} />
+        <div className="label-block">
+          <img src={`/api/devices/${device.id}/label.svg`} alt={`Geräteetikett für ${device.serial_number}`} />
           <div>
-            <strong>Setup-WLAN QR-Code</strong>
+            <strong>Geräteetikett</strong>
+            <span>{device.serial_number}</span>
             <span>{device.setup_ssid}</span>
-            <a href={`/api/devices/${device.id}/setup-qr.svg`} download={`sentero-${device.serial_number}-setup-qr.svg`}>SVG herunterladen</a>
+            <div className="download-row">
+              <a href={`/api/devices/${device.id}/label.svg`} download={`sentero-${device.serial_number}-label.svg`}>SVG herunterladen</a>
+              <a href={`/api/devices/${device.id}/label.pdf`} download={`sentero-${device.serial_number}-label.pdf`}>PDF herunterladen</a>
+            </div>
           </div>
         </div>
         <Divider title="Kundenzuordnung" />

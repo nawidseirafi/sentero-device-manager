@@ -209,15 +209,41 @@ Geraete koennen im Detailpanel bearbeitet werden:
 
 Geraete koennen geloescht werden. Dabei wird auch die lokale Zuordnungshistorie dieses Geraets entfernt. Fuer echte Produktionsgeraete sollte stattdessen der Status `retired` verwendet werden.
 
-## Setup-WLAN QR-Code
+## Setup-Etikett
 
-In der Gerätedetailansicht erzeugt der Device Manager einen lokalen SVG-QR-Code fuer das Setup-WLAN. Der Payload entspricht dem offenen WLAN-Format, zum Beispiel:
+In der Geraetedetailansicht erzeugt der Device Manager ein fertiges druckbares Setup-Etikett als SVG und PDF.
+
+- Format: 50 mm x 30 mm Querformat
+- SVG: `width="50mm"`, `height="30mm"`, `viewBox="0 0 500 300"`
+- PDF: eine Seite mit exakt 50 mm x 30 mm
+- Inhalt: Sentero-Branding, Seriennummer, Setup-WLAN und WLAN-QR-Code
+- Nicht enthalten: `device_id` / UUID
+
+Der QR-Code ist der WLAN-Setup-QR. Der Payload entspricht dem offenen WLAN-Format, zum Beispiel:
 
 ```text
 WIFI:T:nopass;S:Sentero-Setup-0002;;
 ```
 
-Der QR-Code wird aus der Seriennummer abgeleitet, nicht aus der UUID. Er kann als SVG heruntergeladen werden.
+Der Setup-WLAN-Name wird aus der Seriennummer abgeleitet, nicht manuell eingegeben. Dadurch kann kein Label mit falscher SSID erzeugt werden.
+
+Download-Endpunkte:
+
+```bash
+curl -o sentero-STB-00000001-label.svg http://127.0.0.1:8090/api/devices/1/label.svg
+curl -o sentero-STB-00000001-label.pdf http://127.0.0.1:8090/api/devices/1/label.pdf
+```
+
+Die Response setzt passende Content-Types und Dateinamen:
+
+- `image/svg+xml`, `sentero-STB-00000001-label.svg`
+- `application/pdf`, `sentero-STB-00000001-label.pdf`
+
+Der alte reine QR-Endpunkt bleibt fuer Kompatibilitaet verfuegbar:
+
+```bash
+curl -o sentero-STB-00000001-setup-qr.svg http://127.0.0.1:8090/api/devices/1/setup-qr.svg
+```
 
 ## CSV Export
 
